@@ -7,9 +7,9 @@ import { checkCommit, checkFile, findUnusedIgnores, ignoredRulesForFile, markerC
 import { tracksMultilineStrings } from './comments.js';
 import { enabledRules, globMatches, isIgnored, loadConfig, warnRules } from './config.js';
 import { parseDiff } from './diff.js';
-import { hasGeneratedHeader, hasGoGeneratedHeader } from './generated.js';
+import { generatedHeaderReason } from './generated.js';
 import { commitSha, defaultBaseRef, findBase, findBaseFromSha, findRepoRoot, getAllFiles, getBranchPaths, getCommentPrefix, getCommitFiles, getCommits, getDiffText, getStagedPaths, getUntrackedFiles, isOverSizeLimit, linguistIgnoredPaths, parseRange, readCommitMessage, readSourceLines, requireCommits, SlopCheckError } from './git.js';
-import { getExtension, getLanguage, getRuleExtension } from './languages.js';
+import { getExtension, getLanguage, getRuleExtension, isReadableType } from './languages.js';
 import { changedCells, readNotebook } from './notebooks.js';
 import { scoreFindings } from './score.js';
 
@@ -136,7 +136,7 @@ export function runCheck(options) {
   const readsNotebooks = options.notebooks && ['all', 'staged', 'branch'].includes(options.mode);
   const isNotebook = (path) => readsNotebooks && getExtension(path) === 'ipynb';
   const isChecked = (path) => inPaths(path) && !isIgnored(path, config)
-    && (getLanguage(path) !== null || isNotebook(path));
+    && isReadableType(path, readsNotebooks);
 
   let base = null;
   let baseMissing = false;
@@ -258,7 +258,7 @@ export function runCheck(options) {
     } else if (options.mode !== 'all' && !isStdin) {
       lines = headerLines(root, file);
     }
-    return getExtension(file.path) === 'go' ? !hasGoGeneratedHeader(lines) : !hasGeneratedHeader(lines, style);
+    return generatedHeaderReason(file.path, lines, style) === null;
   });
 
   const hasOverrides = Boolean(config.overrides?.length);

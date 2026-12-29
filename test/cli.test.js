@@ -32,7 +32,7 @@ test('--version prints the package version', () => {
 test('--help lists every flag', () => {
   const { stdout, code } = run(tmpdir(), ['--help']);
   assert.equal(code, 0);
-  for (const flag of ['--staged', '--all', '--baseline', '--update-baseline', '--report-unused-ignores', '--stdin', '--commit-msg', '--quiet', '--stats', '--json', '--badge', '--format', '--output', '--max-score', '--fail-on', '--exit-zero', '--config', '--ignore', '--list-rules', '--init', '--explain', '--no-color', '--help', '--version', '--rule']) {
+  for (const flag of ['--staged', '--all', '--baseline', '--update-baseline', '--report-unused-ignores', '--stdin', '--commit-msg', '--quiet', '--stats', '--json', '--badge', '--format', '--output', '--max-score', '--fail-on', '--exit-zero', '--config', '--ignore', '--list-rules', '--print-config', '--init', '--explain', '--no-color', '--help', '--version', '--rule']) {
     assert.ok(stdout.includes(flag), flag);
   }
 });
@@ -89,6 +89,84 @@ test('--list-rules --json includes every rule and its configured status', (t) =>
     docs: `https://github.com/tisankanj/slop-check/blob/v${version}/docs/rules.md#empty-catch`,
   });
   assert.equal(rules.find((rule) => rule.id === 'focused-test').enabled, true);
+});
+
+test('--print-config names the first reason a file is not checked (#385)', (t) => {
+  const dir = makeRepo(t);
+  mkdirSync(join(dir, 'gen'));
+  mkdirSync(join(dir, 'node_modules', 'pkg'), { recursive: true });
+  writeFileSync(join(dir, 'gen', 'a.js'), 'const a = 1;\n');
+  writeFileSync(join(dir, 'node_modules', 'pkg', 'x.js'), 'const a = 1;\n');
+  writeFileSync(join(dir, 'src.js'), 'const a = 1;\n');
+  writeFileSync(join(dir, 'a.xyz'), 'const a = 1;\n');
+  writeFileSync(join(dir, 'big.js'), 'a'.repeat(1024 * 1024 + 1));
+  writeFileSync(join(dir, 'generated.js'), '// @generated\nconst a = 1;\n');
+  writeFileSync(join(dir, 'marker.js'), '// slop-check-ignore-file\nconst a = 1;\n');
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{"ignore":["gen/**"]}\n');
+  writeFileSync(join(dir, '.gitattributes'), 'src.js linguist-generated\n');
+  git(dir, 'add', '.gitattributes');
+  git(dir, 'commit', '-q', '-m', 'chore: mark generated');
+
+  const cases = [
+    ['gen/a.js', /gen\/a\.js is not checked: "gen\/\*\*" in ignore of \.slopcheckrc\.json/],
+    ['node_modules/pkg/x.js', /node_modules\/pkg\/x\.js is not checked: "\*\*\/node_modules\/\*\*" in the built-in ignore list/],
+    ['src.js', /src\.js is not checked: \.gitattributes marks it linguist-generated/],
+    ['generated.js', /generated\.js is not checked: generated-code header/],
+    ['marker.js', /marker\.js is not checked: slop-check-ignore-file marker/],
+    ['big.js', /big\.js is not checked: larger than 1 MiB/],
+    ['a.xyz', /a\.xyz is not checked: slop-check does not read \.xyz files/],
+  ];
+  for (const [path, pattern] of cases) {
+    const result = run(dir, ['--print-config', path]);
+    assert.equal(result.code, 0, path);
+    assert.match(result.stdout, pattern, path);
+  }
+});
+
+test('--print-config lists every rule and where its state comes from (#385)', (t) => {
+  const dir = makeRepo(t);
+  mkdirSync(join(dir, 'src'));
+  writeFileSync(join(dir, 'src', 'a.js'), 'const a = 1;\n');
+  writeFileSync(join(dir, '.slopcheckrc.json'), '{"rules":{"empty-catch":"off"},"overrides":[{"files":["src/**"],"rules":{"debug-leftover":"off","em-dash":"warn"}}]}\n');
+  writeFileSync(join(dir, 'ci.json'), '{"rules":{"empty-catch":"warn"}}\n');
+
+  const result = run(dir, ['--print-config', 'src/a.js']);
+  assert.equal(result.code, 0);
+  assert.match(result.stdout, /^src\/a\.js is checked as js$/m);
+  assert.match(result.stdout, /^off +empty-catch +rules in \.slopcheckrc\.json$/m);
+  assert.match(result.stdout, /^off +debug-leftover +overrides\[0\]$/m);
+  assert.match(result.stdout, /^warn +em-dash +overrides\[0\]$/m);
+  assert.match(result.stdout, /^on +focused-test +does not run on this kind of file$/m);
+  assert.match(result.stdout, /^on +chat-reply-commit +does not run on this kind of file$/m);
+  assert.match(result.stdout, /^off +ai-attribution$/m);
+
+  const forced = run(dir, ['--print-config', 'src/a.js', '--rule', 'empty-catch']);
+  assert.match(forced.stdout, /^on +empty-catch +--rule$/m);
+  assert.match(forced.stdout, /^off +debug-leftover +--rule$/m);
+
+  const named = run(dir, ['--print-config', 'src/a.js', '--config', 'ci.json']);
+  assert.match(named.stdout, /^warn +empty-catch +rules in ci\.json$/m);
+
+  const ignored = run(dir, ['--print-config', 'src/a.js', '--ignore', 'src/**']);
+  assert.match(ignored.stdout, /src\/a\.js is not checked: "src\/\*\*" from --ignore/);
+});
+
+test('--print-config works for notebooks and file markers with rule lists (#385)', (t) => {
+  const dir = makeRepo(t);
+  writeFileSync(join(dir, 'notes.ipynb'), JSON.stringify({
+    metadata: { kernelspec: { language: 'python' } },
+    cells: [{ cell_type: 'code', source: 'x = 1\n' }],
+  }));
+  const notebook = run(dir, ['--print-config', 'notes.ipynb']);
+  assert.equal(notebook.code, 0);
+  assert.match(notebook.stdout, /^notes\.ipynb is checked as ipynb$/m);
+  assert.match(notebook.stdout, /^on +empty-catch$/m);
+  assert.match(notebook.stdout, /^on +focused-test +does not run on this kind of file$/m);
+
+  writeFileSync(join(dir, 'only.js'), '// slop-check-ignore-file debug-leftover\nconst a = 1;\n');
+  const marked = run(dir, ['--print-config', 'only.js']);
+  assert.match(marked.stdout, /^only\.js is checked as js$/m);
+  assert.match(marked.stdout, /^off +debug-leftover +slop-check-ignore-file$/m);
 });
 
 test('a dirty branch prints the score and exits 0', (t) => {

@@ -611,6 +611,7 @@ slop-check <A>..<B>        check the commits from the merge base of A and B up t
   --path <path>            check only this file or folder, or a glob (repeatable)
   --rule <id>              run only this rule, ignoring config and overrides (repeatable)
   --list-rules             print every rule with its weight and status (supports --json)
+  --print-config <path>    explain why a file is or is not checked, and its rules
   --init                   create a starter .slopcheckrc.json in the repository root
   --explain <rule>         explain a rule with examples
   --no-color               disable colour (also set by NO_COLOR)
@@ -643,6 +644,14 @@ run more than one. The rule runs even when it is off by default (such as `em-das
 rule id exits `2`, and so does `--rule` with `--update-baseline`, `--report-unused-ignores`, `--list-rules`,
 `--explain` or `--init`.
 Needs v1.10.0 or later.
+
+`slop-check --print-config <path>` explains a file without running any rule. It prints the first reason
+the file is not checked, such as `"gen/**" in ignore of .slopcheckrc.json`, `.gitattributes marks it
+linguist-generated`, a generated-code header, a `slop-check-ignore-file` marker, a file over 1 MiB, or a
+type it does not read. For a checked file it prints `src/a.js is checked as js`, then every rule with
+`on`, `off` or `warn`, the source of a non-default state (`rules in .slopcheckrc.json`, `overrides[0]`
+or `--rule`), and `does not run on this kind of file` when an enabled rule does not apply. It reads the
+settings and the file's header and markers, runs no rules, and exits `0`. Needs v1.10.0 or later.
 
 `--quiet` prints nothing when a run has no findings, for example in a Git hook. Findings print as usual, and
 warnings and errors stay on stderr. It cannot be combined with `--json`, `--badge` or `--format`.

@@ -1,5 +1,7 @@
 // Files a toolchain wrote, which no rule should read (#40, #152).
 
+import { getExtension } from './languages.js';
+
 // Go marks a generated file with a comment line rather than a name, so stringer, mockgen,
 // sqlc and protoc-gen-go are all covered by one check (go.dev/s/generatedcode).
 const GO_MARKER = /^\/\/ Code generated .* DO NOT EDIT\.$/;
@@ -38,6 +40,18 @@ export function hasGeneratedHeader(lines, style = 'hash') {
     }
   }
   return false;
+}
+
+// Why a file is skipped for its header, or null when it is not. The check and --print-config
+// both call this so they cannot disagree about a file.
+export function generatedHeaderReason(path, lines, style) {
+  if (style === 'text') {
+    return null;
+  }
+  const generated = getExtension(path) === 'go'
+    ? hasGoGeneratedHeader(lines)
+    : hasGeneratedHeader(lines, style);
+  return generated ? 'generated-code header' : null;
 }
 
 // True when the Go generated-code marker comes before the first line that is not a comment

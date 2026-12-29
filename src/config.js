@@ -530,11 +530,23 @@ export function warnRules(config, path) {
   return warned;
 }
 
-export function isIgnored(path, config) {
-  for (const pattern of [...DEFAULT_IGNORE, ...config.ignore]) {
+// The first ignore pattern that matches a path, and where it came from. The order is the one
+// isIgnored uses, so the CLI and --print-config always name the same pattern.
+export function ignoreReason(path, config) {
+  for (const pattern of DEFAULT_IGNORE) {
     if (matchGlob(pattern, path)) {
-      return true;
+      return { pattern, source: 'built-in' };
     }
   }
-  return false;
+  const cliPatterns = config.ignoreFromCli ?? [];
+  for (const pattern of config.ignore) {
+    if (matchGlob(pattern, path)) {
+      return { pattern, source: cliPatterns.includes(pattern) ? 'cli' : 'config' };
+    }
+  }
+  return null;
+}
+
+export function isIgnored(path, config) {
+  return ignoreReason(path, config) !== null;
 }

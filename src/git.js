@@ -5,7 +5,7 @@ import { lstatSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const BASE_CANDIDATES = ['origin/main', 'origin/master', 'main', 'master'];
-const MAX_FILE_BYTES = 1024 * 1024;
+export const MAX_FILE_BYTES = 1024 * 1024;
 
 // The exact diff format slop-check parses, whatever the user's git config says.
 const DIFF_OPTIONS = [
@@ -49,9 +49,9 @@ function refExists(cwd, ref) {
   }
 }
 
-export function linguistIgnoredPaths(root, paths, revision) {
-  const skipped = new Set();
-  if (!paths.length) return skipped;
+function linguistIgnoredAttributes(root, paths, revision) {
+  const marked = new Map();
+  if (!paths.length) return marked;
   const from = revision === ':0' ? ['--cached'] : revision ? [`--source=${revision}`] : [];
   let fields;
   try {
@@ -59,13 +59,23 @@ export function linguistIgnoredPaths(root, paths, revision) {
       root, paths.join('\0') + '\0').split('\0');
   } catch (error) {
     // Older Git cannot read attributes from a commit revision. Check the files rather than trust a different snapshot.
-    if (revision && revision !== ':0' && error.cause?.status === 129) return skipped;
+    if (revision && revision !== ':0' && error.cause?.status === 129) return marked;
     throw error;
   }
   for (let i = 0; i + 2 < fields.length; i += 3) {
-    if (fields[i + 2] === 'set' || fields[i + 2] === 'true') skipped.add(fields[i]);
+    if ((fields[i + 2] === 'set' || fields[i + 2] === 'true') && !marked.has(fields[i])) {
+      marked.set(fields[i], fields[i + 1]);
+    }
   }
-  return skipped;
+  return marked;
+}
+
+export function linguistIgnoredAttribute(root, path, revision = null) {
+  return linguistIgnoredAttributes(root, [path], revision).get(path) ?? null;
+}
+
+export function linguistIgnoredPaths(root, paths, revision) {
+  return new Set(linguistIgnoredAttributes(root, paths, revision).keys());
 }
 
 export function parseRange(ref) {

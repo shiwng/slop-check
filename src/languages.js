@@ -60,6 +60,22 @@ export function getLanguage(path) {
   return null;
 }
 
+export function isReadableType(path, notebooks = true) {
+  return getLanguage(path) !== null || (notebooks && getExtension(path) === 'ipynb');
+}
+
+// Why slop-check does not read a file, or null when it does. The check and --print-config
+// both use this.
+export function unreadTypeReason(path, notebooks = true) {
+  if (isReadableType(path, notebooks)) {
+    return null;
+  }
+  const extension = getExtension(path);
+  return extension
+    ? `slop-check does not read .${extension} files`
+    : 'slop-check does not read files without an extension';
+}
+
 const KOTLIN_TEST_SOURCE_SETS = ['androidtest', 'androidunittest', 'commontest', 'jvmtest', 'iostest', 'jstest', 'nativetest'];
 
 export function isTestFile(path) {

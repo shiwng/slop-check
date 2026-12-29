@@ -5,6 +5,7 @@ import { parseArgs } from 'node:util';
 import { CONFIG_FILE, enabledRules, loadConfig, loadConfigFile, warnRules } from '../src/config.js';
 import { commitExists, findRepoRoot, parseRange, SlopCheckError } from '../src/git.js';
 import { formatAnnotations, formatGitlab, formatJson, formatMarkdown, formatSarif, formatText, formatUnusedIgnores } from '../src/report.js';
+import { printConfig } from '../src/print-config.js';
 import { RULES } from '../src/rules.js';
 import { runCheck } from '../src/run.js';
 import { badgeMarkdown } from '../src/score.js';
@@ -40,6 +41,7 @@ Options:
   --path <path>            check only this file or folder, or a glob (repeatable)
   --rule <id>              run only this rule, ignoring config and overrides (repeatable)
   --list-rules             print every rule with its weight and status (supports --json)
+  --print-config <path>    explain why a file is or is not checked, and its rules
   --init                   create a starter .slopcheckrc.json in the repository root
   --explain <rule>         explain a rule with examples
   --no-color               disable colour (also set by NO_COLOR)
@@ -73,6 +75,7 @@ const OPTIONS = {
   rule: { type: 'string', multiple: true },
   init: { type: 'boolean' },
   'list-rules': { type: 'boolean' },
+  'print-config': { type: 'string' },
   explain: { type: 'string' },
   'no-color': { type: 'boolean' },
   help: { type: 'boolean', short: 'h' },
@@ -214,7 +217,7 @@ function parseMaxScore(value) {
   return number;
 }
 
-const VALUE_OPTIONS = new Set(['--max-score', '--config', '--ignore', '--rule', '--fail-on', '--baseline', '--update-baseline', '--output']);
+const VALUE_OPTIONS = new Set(['--max-score', '--config', '--ignore', '--rule', '--fail-on', '--baseline', '--update-baseline', '--output', '--print-config']);
 
 // `--commit-msg` takes the file as a positional so pre-commit can run
 // `slop-check --commit-msg <user-args...> <file>`, while still allowing
@@ -363,6 +366,12 @@ function main() {
   if (flags.output !== undefined && runsNoCheck) {
     throw new SlopCheckError('--output only works with a check, not with --init, --list-rules or --explain');
   }
+  if (flags.output !== undefined && flags['print-config'] !== undefined) {
+    throw new SlopCheckError('--output only works with a check, not with --print-config');
+  }
+  if (flags['print-config'] === '') {
+    throw new SlopCheckError('--print-config needs a file path');
+  }
   // The report is written last, so it would replace the baseline this run reads or saves.
   const baselineFile = flags.baseline ?? flags['update-baseline'];
   if (flags.output !== undefined && baselineFile !== undefined && resolve(flags.output) === resolve(baselineFile)) {
@@ -468,10 +477,20 @@ function main() {
   }
   if (flags.ignore) {
     config.ignore = [...config.ignore, ...flags.ignore];
+    config.ignoreFromCli = flags.ignore;
   }
   const flagRules = parseRules(flags.rule);
   if (flagRules) {
     config.onlyRules = flagRules;
+  }
+  if (flags['print-config'] !== undefined) {
+    process.stdout.write(printConfig(flags['print-config'], {
+      config,
+      configName: flags.config ?? CONFIG_FILE,
+      root: findRepoRoot(process.cwd()),
+      cwd: process.cwd(),
+    }));
+    return 0;
   }
 
   let mode = 'branch';
