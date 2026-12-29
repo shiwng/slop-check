@@ -342,6 +342,8 @@ export function runCheck(options) {
   const addedLines = countScannedLines(checkedFiles);
   baseline?.save(checkedFiles.length);
   const score = scoreFindings(findings, addedLines);
+  const staleBaseline = baseline && options.updateBaseline === undefined && !options.ignoreUsed
+    && (options.paths || []).length === 0 ? baseline.stale : undefined;
   return {
     base: base ? base.name : null,
     ...(range && { range: range.raw }),
@@ -350,6 +352,7 @@ export function runCheck(options) {
     files: checkedFiles.length,
     skippedLarge: scanStats.skippedLarge,
     ...(baseline && options.updateBaseline === undefined && { baselined: baseline.hidden }),
+    ...(staleBaseline !== undefined && { staleBaseline }),
     ...(unusedIgnores && { unusedIgnores }),
     ignoredFiles,
     notebookWarnings,

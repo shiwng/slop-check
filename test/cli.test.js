@@ -1416,6 +1416,19 @@ test('--baseline filters before both gates and reports the hidden count', (t) =>
   assert.match(run(dir, args).stdout, /all tracked files.*\n\nb\.js\n[\s\S]*Slop score.*\n.*\nBaseline hid 0 findings\./);
 });
 
+test('--ignore suppresses stale baseline reporting (#462)', (t) => {
+  const dir = makeDirtyBranch(t);
+  const file = '.slop-baseline.json';
+  assert.equal(run(dir, ['--all', '--update-baseline', file]).code, 0);
+  writeFileSync(join(dir, 'b.js'), 'export const b = 1;\n');
+  const stale = run(dir, ['--all', '--baseline', file]);
+  assert.match(stale.stdout, /1 baseline entry no longer matches\. Run --update-baseline\./);
+  const json = JSON.parse(run(dir, ['--all', '--baseline', file, '--json']).stdout);
+  assert.equal(json.staleBaseline, 1);
+  const ignored = run(dir, ['--all', '--baseline', file, '--ignore', 'b.js']);
+  assert.doesNotMatch(ignored.stdout, /no longer matches/);
+});
+
 test('--update-baseline saves the file even when the run is over the limit', (t) => {
   const dir = makeDirtyBranch(t);
   const file = '.slop-baseline.json';

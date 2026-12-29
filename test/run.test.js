@@ -1270,6 +1270,33 @@ test('a baseline matches trimmed lines by rule and file, once per recorded copy'
   assert.equal(scan({ baseline }).score, 0);
 });
 
+test('a baseline reports entries that no longer match any finding (#462)', (t) => {
+  const cwd = makeRepo(t);
+  const file = join(cwd, 'clean.js');
+  writeFileSync(file, 'try {\n  work();\n} catch (e) {}\n');
+  const baseline = 'known.json';
+  const scan = (flags = {}) => runCheck({ cwd, mode: 'all', ...flags });
+  assert.equal(scan({ updateBaseline: baseline }).findings.length, 1);
+
+  writeFileSync(file, 'const a = 1;\n');
+  const stale = scan({ baseline });
+  assert.equal(stale.baselined, 0);
+  assert.equal(stale.staleBaseline, 1);
+  assert.equal(stale.score, 0);
+  assert.match(formatText(stale, { color: false }), /1 baseline entry no longer matches\. Run --update-baseline\./);
+  assert.equal(JSON.parse(formatJson(stale)).staleBaseline, 1);
+
+  writeFileSync(file, 'try {\n  work();\n} catch (e) {}\n');
+  const matched = scan({ baseline });
+  assert.equal(matched.baselined, 1);
+  assert.equal(matched.staleBaseline, 0);
+  assert.doesNotMatch(formatText(matched, { color: false }), /no longer matches/);
+
+  writeFileSync(file, 'const a = 1;\n');
+  assert.equal(scan({ baseline, paths: ['clean.js'] }).staleBaseline, undefined);
+  assert.equal(scan({ baseline, ignoreUsed: true }).staleBaseline, undefined);
+});
+
 test('A..B and A...B check commits from the merge base up to B without reading the working tree (#275)', (t) => {
   const dir = makeRepo(t);
   git(dir, 'checkout', '-q', '-b', 'feat');

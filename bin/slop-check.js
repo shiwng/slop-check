@@ -490,7 +490,8 @@ function main() {
     result = runCheck({
       baseline: flags.baseline, updateBaseline: flags['update-baseline'],
       cwd: process.cwd(), mode, ref: positionals[0], commitMsg: commitMsgFile, config, diffText,
-      reportUnusedIgnores: flags['report-unused-ignores'], paths: flags.path, untracked: !flags['no-untracked'], output: flags.output,
+      reportUnusedIgnores: flags['report-unused-ignores'], paths: flags.path, ignoreUsed: Boolean(flags.ignore?.length),
+      untracked: !flags['no-untracked'], output: flags.output,
       notebooks: flags.format !== 'gitlab' && flags.format !== 'github' && flags.format !== 'sarif',
     });
   } catch (error) {

@@ -80,7 +80,13 @@ export function countBySeverity(findings) {
 
 function baselineNote(result) {
   if (result.baselined === undefined) return [];
-  return [`Baseline hid ${result.baselined} ${result.baselined === 1 ? 'finding' : 'findings'}.`];
+  const lines = [`Baseline hid ${result.baselined} ${result.baselined === 1 ? 'finding' : 'findings'}.`];
+  if (result.staleBaseline > 0) {
+    const entry = result.staleBaseline === 1 ? 'entry' : 'entries';
+    const verb = result.staleBaseline === 1 ? 'matches' : 'match';
+    lines.push(`${result.staleBaseline} baseline ${entry} no longer ${verb}. Run --update-baseline.`);
+  }
+  return lines;
 }
 
 // The list `--report-unused-ignores` asks for. Empty when the run did not ask.
@@ -406,6 +412,7 @@ export function formatJson(result, options = {}) {
     files: result.files,
     skippedLarge: result.skippedLarge ?? 0,
     baselined: result.baselined,
+    staleBaseline: result.staleBaseline,
     unusedIgnores: result.unusedIgnores,
     addedLines: result.addedLines,
     findings: result.findings.map((finding) => ({ ...finding, severity: severityOf(finding) })),

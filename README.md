@@ -393,7 +393,11 @@ hidden, and `--json` includes that count in `baselined`. Both `--max-score`
 and `--fail-on` check the remaining findings.
 
 Both flags need `--all`, since a diff cannot tell an old copy of a line from a
-new one. Use the same `--path` and `--ignore` values for both runs. Running
+new one. Use the same `--path` and `--ignore` values for both runs. After a
+`--baseline` run, entries that matched nothing are reported as stale with a hint
+to run `--update-baseline`, and `--json` includes the count in `staleBaseline`.
+The exit code does not change. Nothing is reported with `--path` or `--ignore`,
+because entries for files that were not checked look stale. Running
 `--update-baseline` again replaces the recorded list with the current findings
 and prints the full report. A score limit still applies to that run, so it can
 exit `1` after the file is saved. After a merge conflict in the file, delete it
@@ -673,7 +677,7 @@ Use `--exit-zero` to turn exit 1 into 0 for one run. The report still shows whic
 limits failed, `passed` stays `false` in JSON, and errors still exit 2.
 
 `--json` prints `{ score, label, maxScore, failOn, passed, base, mode, files, skippedLarge, addedLines, findings }`,
-`baselined`, the number of hidden findings, when a baseline is read, `unusedIgnores` with `--report-unused-ignores`, and `range` when you give one.
+`baselined`, the number of hidden findings, when a baseline is read, `staleBaseline`, the number of baseline entries that matched nothing, `unusedIgnores` with `--report-unused-ignores`, and `range` when you give one.
 `maxScore` is the active score limit (`number` or `null`), `failOn` is the active severity
 level (`"high"`, `"medium"`, `"low"` or `null`), and `passed` is `true` when the score does
 not exceed `maxScore` and no finding is at or above `failOn`. Each finding has `rule`, `weight`, `severity` (`"high"`, `"medium"` or `"low"`),

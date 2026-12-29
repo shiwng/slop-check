@@ -78,6 +78,13 @@ export function openBaseline({ cwd, mode, baseline, updateBaseline }) {
       this.hidden += 1;
       return true;
     },
+    get stale() {
+      let count = 0;
+      for (const left of remaining.values()) {
+        count += left;
+      }
+      return count;
+    },
     save(fileCount) {
       if (!updating) return;
       // A typo in `--path` would otherwise empty a good baseline.
