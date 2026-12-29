@@ -584,6 +584,19 @@ does not ignore it ([#11](https://github.com/tisankanj/slop-check/issues/11)).
 (`npm i -g @tisankan/slop-check`, then `slop-check --max-score 30` in the hook
 and the wrapper) avoids that.
 
+## Node API
+
+```js
+import { check, SlopCheckError } from '@tisankan/slop-check';
+
+const result = check({ cwd: '.', mode: 'staged' });
+console.log(result.score, result.findings);
+```
+
+`check()` takes `cwd`, `mode` (`branch`, `staged`, `all` or `stdin`), `base`, `paths` and
+`diffText`, and returns the same fields as `--json` without printing or setting an exit code.
+Usage and Git errors are thrown as `SlopCheckError`. Nothing else is exported.
+
 ## All options
 
 ```text

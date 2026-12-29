@@ -6,6 +6,11 @@
   "bin": {
     "slop-check": "bin/slop-check.js"
   },
+  "exports": {
+    ".": "./src/index.js",
+    "./package.json": "./package.json",
+    "./schema/slopcheckrc.schema.json": "./schema/slopcheckrc.schema.json"
+  },
   "files": [
     "bin",
     "src",
